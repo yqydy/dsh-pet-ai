@@ -594,64 +594,46 @@
   <section class="switcher" id="switcher" hidden>
     <div class="switcher-head">
       <h2>切换当前桌宠</h2>
-      <p>同一时间只显示 1 只；点下面的角色立即换人（桌面窗口会自动重建），也可在 DSH 对话框输入 <code>/petgirl qwen</code>。</p>
+      <p>同一时间只显示 1 只；点下面的角色即可在桌面原地换人，也可在 DSH 对话框输入 <code>/petgirl qwen</code>。</p>
     </div>
     <div class="switch-chips" id="switch-chips"></div>
+    <label for="gallery-display">显示位置</label>
+    <select id="gallery-display">
+      <option value="desktop">仅桌面</option>
+      <option value="web">仅网页</option>
+      <option value="both">两者</option>
+      <option value="none">都不</option>
+    </select>
     <p class="switch-note" id="switch-note">正在读取当前桌宠…</p>
   </section>
 
   <section id="gallery">
     <div class="section-head">
       <h2>8 位 AI 拟人娘</h2>
-      <p>点击卡片查看立绘 / 三视图；每只角色有 6 个 2.5D 转身/转圈动作（正面 → 侧面 → 背面），展开可看全部 17 个动画</p>
+      <p>点击卡片查看立绘和三视图。每位角色有 17 个 Seedance 动作，展开可查看完整清单。</p>
     </div>
     <div class="grid" id="grid" aria-live="polite"></div>
     <p class="note" style="margin-top:18px">
       🎞️ <b>2.5D 三视图转台：</b>「转圈展示」会完整展示正面 → 侧面 → 背面 → 侧面 → 正面；
       「东张西望」左右转身；点桌面上的宠物约有 75% 概率触发转身/跳起转圈，拖拽时会侧身悬空摇摆。
-      （三视图由 <code>tools/threeview.py</code> 拆分，转身时用横向透视压缩 + 过渡运动模糊模拟 3D，dsh-pet 本身播放的是透明 2D webm 视频。）
+      （三视图由 <code>tools/threeview.py</code> 拆分，转身时用横向透视压缩 + 过渡运动模糊模拟 3D，桌宠播放的是透明 WebM 视频。）
     </p>
   </section>
 
   <section id="install">
     <div class="section-head">
-      <h2>安装与使用</h2>
-      <p>本页由插件 host 半侧的本地静态路由提供，不依赖任何 CDN</p>
+      <h2>桌面操作</h2>
+      <p>单击播放回应，拖动播放悬空动作。右键可以换角色、点播动作、查天气或对话，也可以调整显示位置。</p>
     </div>
-    <div class="steps">
-      <article class="step">
-        <span class="step-no">STEP 01</span>
-        <h3>安装插件</h3>
-        <p>把 <code>dsh-pet-ai-girls</code> 放进 DSH profile 的 <code>node_modules</code>，让它的 <code>dsh.bundle.patch</code> 进入层栈，然后重启 DSH。本插件是 host-only，没有浏览器半边，不需要构建。</p>
-      </article>
-      <article class="step">
-        <span class="step-no">STEP 02</span>
-        <h3>自动部署 pet pack</h3>
-        <p>宿主启动时会把 8 组 <code>girl-*-config.json</code> 与 <code>girl-*-animation/</code> 幂等复制到 <code>%USERPROFILE%\.dsh\dsh-pet\pet\</code>（或 <code>$DSH_HOME/dsh-pet/pet/</code>），写好版本 marker；已是最新版本则跳过。</p>
-      </article>
-      <article class="step">
-        <span class="step-no">STEP 03</span>
-        <h3>只显示一只，随时切换</h3>
-        <p>同一时间只有 1 只 AI 娘出现在桌面上（默认 DeepSeek 娘）。用本页顶部「切换当前桌宠」按钮组，或在 DSH 对话框输入 <code>/petgirl qwen</code>（<code>/petgirl</code> 留空可查看当前与全部可选角色）即可换人；选择会持久化，下次启动仍是上次那只。点一下宠物她会转身 / 跳起来转一圈（2.5D 三视图转台）。</p>
-      </article>
-      <article class="step">
-        <span class="step-no">STEP 04</span>
-        <h3>按需改配置</h3>
-        <p>编辑 <code>pet/girl-&lt;id&gt;-config.json</code> 里的 <code>size</code>、<code>position</code>、<code>whisperEnabled</code> 等字段，保存后刷新页面即可生效（切换时插件会统一大小/位置到右下角，原地换人）。删除 marker 或设 <code>DSH_PET_AI_GIRLS_FORCE=1</code> 可强制重部署。</p>
-      </article>
-    </div>
-    <p class="note">
-      <b>本页地址：</b><code>http://127.0.0.1:&lt;DSH 端口&gt;/dsh-pet-ai-girls/</code> ·
-      <b>健康检查：</b><a href="health"><code>/dsh-pet-ai-girls/health</code></a> ·
-      <b>卸载：</b>删除插件目录，并删除 <code>%USERPROFILE%\.dsh\dsh-pet\pet\</code> 下 8 组 <code>girl-*-config.json</code> 与 <code>girl-*-animation/</code>（以及 <code>.dsh-pet-ai-girls.json</code> marker）即可。
-    </p>
+    <p class="note">也可在 DeepSeek Harness 对话框输入 <code>/petgirl qwen</code> 切换。<a href="health">查看插件状态</a></p>
   </section>
+
 </main>
 
 <footer>
   <div class="wrap foot-row">
     <p class="foot-credit">
-      <strong>AI 娘桌宠图鉴</strong> · dsh-pet-ai-girls v1.2.0 ·
+      <strong>AI 娘桌宠图鉴</strong> · dsh-pet-ai-girls v2.1.2 ·
       原角色设计 <strong>ZipZipPipe</strong>（上善无形 / DeepSeek），
       来源 <a href="https://genderswapai.com/zh-TW/ai-gijinka" target="_blank" rel="noreferrer noopener">genderswapai.com · AI 拟人角色图鉴</a>。
       素材以 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer noopener">CC BY-NC-SA 4.0</a> 授权，仅供非商业的同人展示与个人使用。
@@ -697,7 +679,7 @@
 </div>
 
 <!-- GALLERY-DATA-START -->
-<script id="gallery-data" type="application/json">{"plugin":"dsh-pet-ai-girls","version":"1.2.0","title":"AI 娘桌宠图鉴","subtitle":"dsh-pet-ai-girls · 8 位 AI 拟人角色 · 透明动画桌面宠物","generatedAt":"2026-11-07T11:32:09","animationGroups":[{"group":"待机","names":["待机呼吸","原地漂浮","原地小憩"]},{"group":"互动","names":["东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手"]},{"group":"碎碎念","names":["碎碎念-发呆碎碎念"]},{"group":"工作状态","names":["工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗"]},{"group":"小动作","names":["转圈展示","伸懒腰"]}],"animationCount":17,"credit":{"author":"ZipZipPipe（上善无形 / DeepSeek）","license":"CC BY-NC-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-nc-sa/4.0/","source":"genderswapai.com AI 拟人角色图鉴","sourceUrl":"https://genderswapai.com/zh-TW/ai-gijinka","note":"非官方同人作品：角色原案版权归原作者所有，本项目仅作个人桌宠/图鉴展示。"},"characters":[{"id":"deepseek","prefix":"girl-deepseek","name":"DeepSeek 娘","subtitle":"蓝发鲸鱼娘","accent":"#4d6bfe","traits":["蓝色长发","鲸鱼尾巴","黑白女仆裙","爱吃白米饭"],"description":"DeepSeek 的非官方拟人娘化形象，中文社群常叫她「蓝色大肥鱼」。蓝发女仆配鲸鱼尾巴，温柔聪明又有点爱摸鱼。","portrait":"portraits/deepseek.webp","portraitThumb":"portraits/thumbs/deepseek.webp","turnaround":"turnarounds/deepseek.webp","turnaroundThumb":"turnarounds/thumbs/deepseek.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"gpt","prefix":"girl-gpt","name":"GPT 娘","subtitle":"白发龙娘","accent":"#10b981","traits":["白发龙娘","龙角与翅膀","白色礼服","蓝色小团子"],"description":"ChatGPT 的非官方拟人娘化形象：白发的龙族少女，穿白色礼服、长着小龙角和龙翼，身边总跟着一只蓝色小团子。","portrait":"portraits/gpt.webp","portraitThumb":"portraits/thumbs/gpt.webp","turnaround":"turnarounds/gpt.webp","turnaroundThumb":"turnarounds/thumbs/gpt.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"claude","prefix":"girl-claude","name":"Claude 娘","subtitle":"橙发与花朵发饰","accent":"#e07a5f","traits":["橙色长发","花朵发饰","黑橙长裙","手不释卷"],"description":"Claude 的非官方拟人娘化形象：橙色长发配花朵发饰，穿黑橙相间的长裙，总是捧着书，温和又细心。","portrait":"portraits/claude.webp","portraitThumb":"portraits/thumbs/claude.webp","turnaround":"turnarounds/claude.webp","turnaroundThumb":"turnarounds/thumbs/claude.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"grok","prefix":"girl-grok","name":"Grok 娘","subtitle":"金发与黑色礼服","accent":"#d4af37","traits":["金色长发","黑色礼服","大十字戟","傲娇毒舌"],"description":"Grok 的非官方拟人娘化形象：金发配黑色哥特礼服，手持黑色大十字戟，傲娇毒舌但其实心软。","portrait":"portraits/grok.webp","portraitThumb":"portraits/thumbs/grok.webp","turnaround":"turnarounds/grok.webp","turnaroundThumb":"turnarounds/thumbs/grok.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"gemini","prefix":"girl-gemini","name":"Gemini 娘","subtitle":"异色瞳与蓝紫猫耳","accent":"#8b5cf6","traits":["蓝紫渐变发","猫耳","异色瞳","星星装饰"],"description":"Gemini 的非官方拟人娘化形象：蓝紫渐变的头发、猫耳与异色瞳，活泼好奇，身上点缀着星星和闪光。","portrait":"portraits/gemini.webp","portraitThumb":"portraits/thumbs/gemini.webp","turnaround":"turnarounds/gemini.webp","turnaroundThumb":"turnarounds/thumbs/gemini.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"kimi","prefix":"girl-kimi","name":"Kimi 娘","subtitle":"银紫长发与非对称女仆装","accent":"#a78bfa","traits":["银紫长发","非对称女仆装","安静可靠","擅长整理"],"description":"Kimi 的非官方拟人娘化形象：银紫色长发，穿不对称设计的女仆装，安静可靠、擅长把复杂的事理清楚。","portrait":"portraits/kimi.webp","portraitThumb":"portraits/thumbs/kimi.webp","turnaround":"turnarounds/kimi.webp","turnaroundThumb":"turnarounds/thumbs/kimi.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"glm","prefix":"girl-glm","name":"GLM 娘","subtitle":"黑发狐耳与女仆装","accent":"#f472b6","traits":["黑色长发","狐耳","黑白女仆裙","小恶魔毒舌"],"description":"GLM 的非官方拟人娘化形象：黑发狐耳配黑白女仆长裙，冷静聪慧，有点小恶魔式的毒舌。","portrait":"portraits/glm.webp","portraitThumb":"portraits/thumbs/glm.webp","turnaround":"turnarounds/glm.webp","turnaroundThumb":"turnarounds/thumbs/glm.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"qwen","prefix":"girl-qwen","name":"Qwen 娘","subtitle":"圆形发饰与蓝紫衣裙","accent":"#38bdf8","traits":["蓝色长发","圆形发饰","团扇","蓝紫衣裙"],"description":"Qwen 的非官方拟人娘化形象：蓝发配圆形发饰，执一把团扇，穿蓝紫色衣裙，温婉典雅带点古风。","portrait":"portraits/qwen.webp","portraitThumb":"portraits/thumbs/qwen.webp","turnaround":"turnarounds/qwen.webp","turnaroundThumb":"turnarounds/thumbs/qwen.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]}]}</script>
+<script id="gallery-data" type="application/json">{"plugin":"dsh-pet-ai-girls","version":"2.1.2","title":"AI 娘桌宠图鉴","subtitle":"dsh-pet-ai-girls · 8 位 AI 拟人角色 · 透明动画桌面宠物","generatedAt":"2026-11-07T11:32:09","animationGroups":[{"group":"待机","names":["待机呼吸","原地漂浮","原地小憩"]},{"group":"互动","names":["东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手"]},{"group":"碎碎念","names":["碎碎念-发呆碎碎念"]},{"group":"工作状态","names":["工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗"]},{"group":"小动作","names":["转圈展示","伸懒腰"]}],"animationCount":17,"credit":{"author":"ZipZipPipe（上善无形 / DeepSeek）","license":"CC BY-NC-SA 4.0","licenseUrl":"https://creativecommons.org/licenses/by-nc-sa/4.0/","source":"genderswapai.com AI 拟人角色图鉴","sourceUrl":"https://genderswapai.com/zh-TW/ai-gijinka","note":"非官方同人作品：角色原案版权归原作者所有，本项目仅作个人桌宠/图鉴展示。"},"characters":[{"id":"deepseek","prefix":"girl-deepseek","name":"DeepSeek 娘","subtitle":"蓝发鲸鱼娘","accent":"#4d6bfe","traits":["蓝色长发","鲸鱼尾巴","黑白女仆裙","爱吃白米饭"],"description":"DeepSeek 的非官方拟人娘化形象，中文社群常叫她「蓝色大肥鱼」。蓝发女仆配鲸鱼尾巴，温柔聪明又有点爱摸鱼。","portrait":"portraits/deepseek.webp","portraitThumb":"portraits/thumbs/deepseek.webp","turnaround":"turnarounds/deepseek.webp","turnaroundThumb":"turnarounds/thumbs/deepseek.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"gpt","prefix":"girl-gpt","name":"GPT 娘","subtitle":"白发龙娘","accent":"#10b981","traits":["白发龙娘","龙角与翅膀","白色礼服","蓝色小团子"],"description":"ChatGPT 的非官方拟人娘化形象：白发的龙族少女，穿白色礼服、长着小龙角和龙翼，身边总跟着一只蓝色小团子。","portrait":"portraits/gpt.webp","portraitThumb":"portraits/thumbs/gpt.webp","turnaround":"turnarounds/gpt.webp","turnaroundThumb":"turnarounds/thumbs/gpt.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"claude","prefix":"girl-claude","name":"Claude 娘","subtitle":"橙发与花朵发饰","accent":"#e07a5f","traits":["橙色长发","花朵发饰","黑橙长裙","手不释卷"],"description":"Claude 的非官方拟人娘化形象：橙色长发配花朵发饰，穿黑橙相间的长裙，总是捧着书，温和又细心。","portrait":"portraits/claude.webp","portraitThumb":"portraits/thumbs/claude.webp","turnaround":"turnarounds/claude.webp","turnaroundThumb":"turnarounds/thumbs/claude.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"grok","prefix":"girl-grok","name":"Grok 娘","subtitle":"金发与黑色礼服","accent":"#d4af37","traits":["金色长发","黑色礼服","大十字戟","傲娇毒舌"],"description":"Grok 的非官方拟人娘化形象：金发配黑色哥特礼服，手持黑色大十字戟，傲娇毒舌但其实心软。","portrait":"portraits/grok.webp","portraitThumb":"portraits/thumbs/grok.webp","turnaround":"turnarounds/grok.webp","turnaroundThumb":"turnarounds/thumbs/grok.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"gemini","prefix":"girl-gemini","name":"Gemini 娘","subtitle":"异色瞳与蓝紫猫耳","accent":"#8b5cf6","traits":["蓝紫渐变发","猫耳","异色瞳","星星装饰"],"description":"Gemini 的非官方拟人娘化形象：蓝紫渐变的头发、猫耳与异色瞳，活泼好奇，身上点缀着星星和闪光。","portrait":"portraits/gemini.webp","portraitThumb":"portraits/thumbs/gemini.webp","turnaround":"turnarounds/gemini.webp","turnaroundThumb":"turnarounds/thumbs/gemini.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"kimi","prefix":"girl-kimi","name":"Kimi 娘","subtitle":"银紫长发与非对称女仆装","accent":"#a78bfa","traits":["银紫长发","非对称女仆装","安静可靠","擅长整理"],"description":"Kimi 的非官方拟人娘化形象：银紫色长发，穿不对称设计的女仆装，安静可靠、擅长把复杂的事理清楚。","portrait":"portraits/kimi.webp","portraitThumb":"portraits/thumbs/kimi.webp","turnaround":"turnarounds/kimi.webp","turnaroundThumb":"turnarounds/thumbs/kimi.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"glm","prefix":"girl-glm","name":"GLM 娘","subtitle":"黑发狐耳与女仆装","accent":"#f472b6","traits":["黑色长发","狐耳","黑白女仆裙","小恶魔毒舌"],"description":"GLM 的非官方拟人娘化形象：黑发狐耳配黑白女仆长裙，冷静聪慧，有点小恶魔式的毒舌。","portrait":"portraits/glm.webp","portraitThumb":"portraits/thumbs/glm.webp","turnaround":"turnarounds/glm.webp","turnaroundThumb":"turnarounds/thumbs/glm.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]},{"id":"qwen","prefix":"girl-qwen","name":"Qwen 娘","subtitle":"圆形发饰与蓝紫衣裙","accent":"#38bdf8","traits":["蓝色长发","圆形发饰","团扇","蓝紫衣裙"],"description":"Qwen 的非官方拟人娘化形象：蓝发配圆形发饰，执一把团扇，穿蓝紫色衣裙，温婉典雅带点古风。","portrait":"portraits/qwen.webp","portraitThumb":"portraits/thumbs/qwen.webp","turnaround":"turnarounds/qwen.webp","turnaroundThumb":"turnarounds/thumbs/qwen.webp","animationCount":17,"animations":["待机呼吸","原地漂浮","原地小憩","东张西望","被鼠标拖拽悬空反馈","点击回应-开心跃动","点击回应-害羞惊讶","点击回应-元气挥手","碎碎念-发呆碎碎念","工作状态-思考冒泡","工作状态-忙碌点按","工作状态-清点归档","工作状态-原地踱步张望","工作状态-雀跃庆祝","工作状态-垂头叹气冒汗","转圈展示","伸懒腰"]}]}</script>
 <!-- GALLERY-DATA-END -->
 
 <script>
@@ -871,7 +853,27 @@
         '<span class="dot"></span>' + esc(c.name) + '</button>';
     }).join('');
   }
+  var galleryDisplay = document.getElementById('gallery-display');
+  function loadDisplay() {
+    fetch(apiBase + 'state', { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (status) { if (status.display) galleryDisplay.value = status.display; })
+      .catch(function () {});
+  }
+  galleryDisplay.addEventListener('change', function () {
+    galleryDisplay.disabled = true;
+    fetch(apiBase + 'command', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ command: 'display', value: galleryDisplay.value }),
+    }).then(function (response) { return response.json(); }).then(function (data) {
+      if (!data.ok) throw new Error(data.error);
+      switchNote('显示位置已更新。', 'ok');
+    }).catch(function (error) {
+      switchNote('显示位置更新失败：' + esc(error.message), 'err');
+      loadDisplay();
+    }).then(function () { galleryDisplay.disabled = false; });
+  });
   function loadCurrent() {
+    loadDisplay();
     fetch(apiBase + 'current', { cache: 'no-store' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
@@ -879,7 +881,7 @@
       switcher.hidden = false;
       renderChips(j.characters || [], j.active || null);
       switchNote('当前桌宠：<b>' + esc((j.active || {}).name || '—') +
-        '</b>。点击任意角色即可切换，选择会保存；桌面宠物窗口会在几秒内重建，网页里的桌宠刷新页面后同步。', 'ok');
+        '</b>。点击任意角色即可切换，选择会保存。', 'ok');
     }).catch(function () {
       switcher.hidden = true; /* file:// 打开或插件未加载时隐藏切换器 */
     });
@@ -902,8 +904,7 @@
       if (!res.ok || !res.j || !res.j.ok) throw new Error((res.j && res.j.error) || '切换失败');
       renderChips(res.j.characters || [], res.j.active || null);
       switchNote('已切换为 <b>' + esc((res.j.active || {}).name || id) + '</b>' +
-        (res.j.reloading ? '，桌面宠物窗口正在重建…' : '（桌面宠物重建请求未送达，刷新页面后同步）') +
-        '。网页里的桌宠刷新页面后同步。', 'ok');
+        (res.j.desktop && res.j.desktop.status === 'ready' ? '。' : '，桌面窗口启动后会显示所选角色。'), 'ok');
     }).catch(function (err) {
       renderChips(CHARS.map(function (c) { return { id: c.id, prefix: c.prefix, name: c.name }; }),
         { id: activeId });

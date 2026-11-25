@@ -1,0 +1,20 @@
+* { box-sizing: border-box; }
+:root { color-scheme: light dark; font: 15px/1.45 system-ui; color: #242838; background: #f7f8fc; }
+body { margin: 0; }
+main { max-width: 660px; margin: auto; padding: 20px; }
+header h1 { margin: 0 0 8px; font-size: 22px; }
+#message { margin: 0 0 12px; min-height: 22px; color: #55617a; }
+#items { margin-bottom: 16px; max-height: 56vh; overflow: auto; }
+article { margin: 8px 0; padding: 10px; border: 1px solid #d8ddea; border-radius: 8px; background: #fff; }
+article p { margin: 2px 0 5px; overflow-wrap: anywhere; white-space: pre-wrap; }
+article small { color: #55617a; margin-right: 7px; }
+form { display: grid; gap: 8px; }
+input, button { padding: 8px; border: 1px solid #b8c3dc; border-radius: 7px; font: inherit; }
+button { cursor: pointer; background: #dee8ff; color: #182b56; }
+button:disabled { opacity: .55; }
+article button { margin-right: 5px; padding: 4px 8px; font-size: 13px; }
+@media (prefers-color-scheme: dark) {
+  :root { color: #e6ebf5; background: #202433; }
+  article { background: #292e40; border-color: #46516d; }
+  #message, article small { color: #b9c4dc; }
+}

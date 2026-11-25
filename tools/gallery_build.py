@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
 """dsh-pet-ai-girls 图鉴素材构建脚本（Pillow 7.2 兼容）。
 
-用法（在项目根 F:\\ceshi\\dsh-pet-ai-girls 下）:
+用法（在项目根目录下）:
     python tools/gallery_build.py
 
 输入（只读，绝不修改）:
-    reference/portrait-<id>.webp      立绘原图（约 900×1600）
-    reference/turnaround-<id>.png     三视图原图（1536×1024）
+    reference/chibi-v2/portraits/<id>.png      Q 版透明立绘
+    reference/chibi-v2/turnarounds/<id>.png    Q 版透明三视图
 
 输出:
     plugin/icon.png                           256×256 插件图标（≤ 256 KiB）
-    plugin/visual/portraits/<id>.webp         立绘（约 900×1600，webp q86）
-    plugin/visual/portraits/thumbs/<id>.webp  卡片缩略图（高 640，q76）
-    plugin/visual/turnarounds/<id>.webp       三视图（宽 1280，webp q82）
-    plugin/visual/turnarounds/thumbs/<id>.webp 卡片缩略图（宽 640，q76）
+    plugin/visual/portraits/<id>.webp         立绘（宽 1180，webp q86）
+    plugin/visual/portraits/thumbs/<id>.webp  卡片缩略图（宽 352，q76）
+    plugin/visual/turnarounds/<id>.webp       三视图（宽 1180，webp q82）
+    plugin/visual/turnarounds/thumbs/<id>.webp 卡片缩略图（宽 352，q76）
     plugin/visual/data.json                   图鉴数据（角色 / 17 个动画 / 署名）
     plugin/visual/index.html                  把 data.json 注入 GALLERY-DATA 区块
 
@@ -32,7 +32,7 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REF_DIR = os.path.join(ROOT, 'reference')
+REF_DIR = os.path.join(ROOT, 'reference', 'chibi-v2')
 PLUGIN_DIR = os.path.join(ROOT, 'plugin')
 VISUAL_DIR = os.path.join(PLUGIN_DIR, 'visual')
 
@@ -148,7 +148,7 @@ ANIM_NAMES = [n for _g, names in ANIMATION_GROUPS for n in names]
 assert len(ANIM_NAMES) == 17, '动画数量必须是 17，当前 %d' % len(ANIM_NAMES)
 
 # 头像裁切参数（居中比例；个别角色可单独覆盖 cx）
-FACE_DEFAULT = {'cx': 0.5, 'cy': 0.115, 'side': 0.44, 'y0': 0.012}
+FACE_DEFAULT = {'cx': 0.5, 'side': 0.68, 'y0': 0.055}
 FACE_TUNING = {
     'grok': {'cx': 0.565},
     'claude': {'cx': 0.53},
@@ -181,14 +181,6 @@ def open_rgb(path):
     elif img.mode != 'RGB':
         img = img.convert('RGB')
     return img
-
-
-def resize_to_height(img, height):
-    w, h = img.size
-    if h == height:
-        return img
-    nw = max(1, int(round(w * height / float(h))))
-    return img.resize((nw, height), Image.LANCZOS)
 
 
 def resize_to_width(img, width):
@@ -263,26 +255,24 @@ def build_images():
     report = []
     for char in CHARACTERS:
         cid = char['id']
-        src_p = os.path.join(REF_DIR, 'portrait-%s.webp' % cid)
-        src_t = os.path.join(REF_DIR, 'turnaround-%s.png' % cid)
+        src_p = os.path.join(REF_DIR, 'portraits', cid + '.png')
+        src_t = os.path.join(REF_DIR, 'turnarounds', cid + '.png')
         if not os.path.isfile(src_p) or not os.path.isfile(src_t):
             raise SystemExit('缺少素材：%s 或 %s' % (src_p, src_t))
 
-        # 立绘：保持约 900×1600，q86
-        img = open_rgb(src_p)
-        img_p = resize_to_height(img, 1600)
+        with Image.open(src_p) as img:
+            img_p = resize_to_width(img, 1180)
         out_p = os.path.join(portrait_dir, cid + '.webp')
         save_webp(img_p, out_p, 86)
-        # 卡片缩略图：高 640，q76
         out_pt = os.path.join(portrait_thumb_dir, cid + '.webp')
-        save_webp(resize_to_height(img_p, 640), out_pt, 76)
+        save_webp(resize_to_width(img_p, 352), out_pt, 76)
 
-        # 三视图：1536×1024 → 宽 1280，q82
-        img_t = resize_to_width(open_rgb(src_t), 1280)
+        with Image.open(src_t) as img:
+            img_t = resize_to_width(img, 1180)
         out_t = os.path.join(turnaround_dir, cid + '.webp')
         save_webp(img_t, out_t, 82)
         out_tt = os.path.join(turnaround_thumb_dir, cid + '.webp')
-        save_webp(resize_to_width(img_t, 640), out_tt, 76)
+        save_webp(resize_to_width(img_t, 352), out_tt, 76)
 
         report.append((cid, os.path.getsize(out_p), os.path.getsize(out_pt),
                        os.path.getsize(out_t), os.path.getsize(out_tt)))
@@ -364,7 +354,7 @@ def build_icon():
     for idx, char in enumerate(CHARACTERS):
         cx = col_x[idx % 4]
         cy = row_y[idx // 4]
-        src = os.path.join(REF_DIR, 'portrait-%s.webp' % char['id'])
+        src = os.path.join(REF_DIR, 'portraits', char['id'] + '.png')
         face = face_crop(open_rgb(src), char).resize((tile, tile), Image.LANCZOS)
         canvas.paste(face, (cx, cy), av_mask)
         accent = char['accent']

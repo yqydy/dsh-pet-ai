@@ -1,6 +1,6 @@
 # 从零制作两头身桌宠：v2图片 → 视频 → 透明动画 → 角色包
 
-当前推荐版本为2026-11-17的两头身v2.1神态修订版。8个角色参考图与136条动作任务已经准备；**AI动作视频尚待生成**，plugin/packs中的动画仍是旧程序化版本。重绘原因、上游逐项映射与例外见[修订说明](CHIBI-V2-REVISION.md)。
+当前推荐版本为2026-11-17的两头身v2.1神态修订版。8个角色参考图与136条动作任务已经准备；136 条绿幕原片已经入库，八位角色的全部 136 个动作都已转换并验收。重绘原因、上游逐项映射与例外见[修订说明](CHIBI-V2-REVISION.md)。
 
 ![v2八角色](screenshots/chibi-v2-all8.png)
 
@@ -133,7 +133,20 @@ python tools/video_pipeline.py verify --character deepseek --action "待机呼�
 
 自动检查不能判断语义、骨骼、美术质量，也不证明视频达到了上游实际效果。
 
-## 7. 全量打包
+## 7. 单角色与全量打包
+
+DeepSeek 原片中的跳跃和特效需要更大的画幅。批量导入时使用固定的完整画幅转换，整个角色使用相同的缩放与站姿/悬空基线。
+
+~~~powershell
+python tools/video_pipeline.py import --character deepseek --framing source
+python tools/video_pipeline.py pack --character deepseek --framing source --write-plugin
+~~~
+
+单角色打包会重新校验该角色的 17 个动作，并更新选中角色的素材。使用 `verify` 单独复验这样的文件时，也传 `--framing source`。
+
+如果个别动作的原片结尾未回到起始姿势，先运行 `python tools/video_pipeline.py repair --character 角色 --action '动作名称'` 对齐脚底并补足衔接。需要使用该角色待机首帧时可加 `--neutral-ends`。
+
+要打包全部角色，可省略 `--character`。
 
 ~~~powershell
 python tools/video_pipeline.py pack
@@ -165,5 +178,5 @@ python tools/video_pipeline.py pack --write-plugin
 python -m unittest discover -s tests -v
 ~~~
 
-测试使用实际FFmpeg编码/解码短合成视频检查导入，不等于验证136条尚未生成的AI视频或本机DSH运行。
+这些测试使用实际 FFmpeg 编码和解码短片检查导入。安装后的实际播放另在 DeepSeek Harness 中验证。
 [v2修订与上游对照](CHIBI-V2-REVISION.md) · [素材来源](../reference/chibi-v2/sources.md) · [署名与授权](../NOTICE.md)。

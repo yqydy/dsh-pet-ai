@@ -1,362 +1,92 @@
-/**
- * dsh-pet-ai-girls —— 宿主半侧（host-only，纯 ESM，只用 Node 内置模块）
- *
- * 职责：
- *
- *  1) 自动部署 pet pack：把包内 `packs/` 里的 8 组
- *     `girl-<id>-config.json` + `girl-<id>-animation/` **幂等**复制进
- *     dsh-pet 的用户数据目录（`$DSH_HOME/dsh-pet/pet/`，DSH_HOME 缺省为 `~/.dsh`），
- *     并写版本 marker `.dsh-pet-ai-girls.json`。
- *
- *  2) **同一时间只显示一只 AI 娘**：8 组 pack 全部装好，但只有「当前角色」的
- *     `pets[0].display = both`，其余为 `none`。启动时按持久化 marker
- *     `.dsh-pet-ai-girls-active.json` 还原上次选择（默认 DeepSeek 娘）。
- *     切换时重写 8 份 config 并调用 dsh-pet 的 `POST /dsh-pet-7340/reload`
- *     让桌面宠物窗口立即重建（网页 overlay 刷新页面后同步）。
- *
- *  3) 切换入口：
- *     - DSH 斜杠命令 `/petgirl [id|名字]`（留空查看当前与可选角色）
- *     - HTTP API：`GET /dsh-pet-ai-girls/api/current`、
- *       `POST /dsh-pet-ai-girls/api/switch`（body `{"id":"qwen"}`）或
- *       `GET /dsh-pet-ai-girls/api/switch?id=qwen`（图鉴页按钮用）
- *     - 图鉴页 `/dsh-pet-ai-girls/` 顶部「切换当前桌宠」按钮组
- *
- *  4) 图鉴静态路由：`/dsh-pet-ai-girls/*` → 包内 `visual/` 静态文件
- *     （图鉴页 index.html、立绘 / 三视图 webp、data.json），外加 `/health` JSON。
- *     防目录穿越、扩展名白名单、正确 MIME。
- *
- * 任何异常都只 console.warn，绝不抛错、绝不阻塞 DSH 启动。
- */
-
-import {
-  cpSync,
-  createReadStream,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
-import { extname, dirname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { homedir } from 'node:os';
+import { createDesktop } from './desktop/controller.js';
+import { createHostTools, readData, writeData } from './host-tools.js';
 
-/** 插件名（= package.json name = cordis.patch.yml 的行 id / 行名） */
 export const name = 'dsh-pet-ai-girls';
-
-/** webServer：图鉴/切换路由；commands：/petgirl 斜杠命令 */
 export const inject = ['webServer', 'commands'];
 
-const PACKAGE_ROOT = dirname(fileURLToPath(import.meta.url));
-const PACKS_ROOT = join(PACKAGE_ROOT, 'packs');
-const VISUAL_ROOT = resolve(PACKAGE_ROOT, 'visual');
-const VISUAL_ROOT_PREFIX = VISUAL_ROOT.endsWith(sep) ? VISUAL_ROOT : VISUAL_ROOT + sep;
-const ROUTE_PREFIX = '/dsh-pet-ai-girls';
-const MARKER_NAME = '.dsh-pet-ai-girls.json';
-const ACTIVE_MARKER_NAME = '.dsh-pet-ai-girls-active.json';
-const DEFAULT_ACTIVE_ID = 'deepseek';
-const LOG_PREFIX = '[dsh-pet-ai-girls]';
-
-/** 8 位角色（与 tools/spec.py 的 CHARACTERS 一一对应） */
-const CHARACTERS = [
-  { id: 'deepseek', prefix: 'girl-deepseek', name: 'DeepSeek 娘' },
-  { id: 'gpt', prefix: 'girl-gpt', name: 'GPT 娘' },
-  { id: 'claude', prefix: 'girl-claude', name: 'Claude 娘' },
-  { id: 'grok', prefix: 'girl-grok', name: 'Grok 娘' },
-  { id: 'gemini', prefix: 'girl-gemini', name: 'Gemini 娘' },
-  { id: 'kimi', prefix: 'girl-kimi', name: 'Kimi 娘' },
-  { id: 'glm', prefix: 'girl-glm', name: 'GLM 娘' },
-  { id: 'qwen', prefix: 'girl-qwen', name: 'Qwen 娘' },
-];
-
-const ANIMATION_COUNT = 17;
-/** 切换时统一大小与位置（原地换人，不跳角落） */
-const SWITCH_SIZE = 340;
-const SWITCH_POSITION = { corner: 'bottom-right', marginX: 40, marginY: 40 };
-
-/** 静态文件扩展名白名单 → Content-Type */
+const root = dirname(fileURLToPath(import.meta.url));
+const VISUAL_ROOT = join(root, 'visual');
+const VISUAL_ROOT_PREFIX = VISUAL_ROOT + sep;
+const ROUTE_PREFIX = '/' + name;
+const DEFAULT_ROLE = 'deepseek';
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
-  '.ico': 'image/x-icon',
 };
+const version = readJson(join(root, 'package.json')).version;
+const geometry = readJson(join(root, 'desktop', 'geometry.json'));
+const menu = readJson(join(VISUAL_ROOT, 'menu-schema.json'));
+const movingActions = new Set(menu.groups.find(({ label }) => label === '移动')?.items.map(({ action }) => action));
 
-// ---------------------------------------------------------------------------
-// 小工具
-// ---------------------------------------------------------------------------
-function readPluginVersion() {
+function readJson(file, fallback) {
   try {
-    const raw = readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8');
-    const pkg = JSON.parse(raw);
-    if (typeof pkg.version === 'string' && pkg.version.length > 0) return pkg.version;
-  } catch {
-    /* ignore：版本只用于 marker 与日志，读不到就退回 0.0.0 */
-  }
-  return '0.0.0';
-}
-
-const PLUGIN_VERSION = readPluginVersion();
-
-/** 与 @deepseek-ai/dsh-home-paths 同口径：优先 $DSH_HOME，其次 ~/.dsh */
-function resolveDshHome() {
-  const fromEnv = typeof process.env.DSH_HOME === 'string' ? process.env.DSH_HOME.trim() : '';
-  if (fromEnv.length > 0) return fromEnv;
-  return join(homedir(), '.dsh');
-}
-
-function petRootDir() {
-  return join(resolveDshHome(), 'dsh-pet', 'pet');
-}
-
-function readMarker(markerPath) {
-  try {
-    const raw = readFileSync(markerPath, 'utf8');
-    const obj = JSON.parse(raw);
-    return obj && typeof obj === 'object' ? obj : null;
-  } catch {
-    return null;
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    if (fallback !== undefined) return fallback;
+    throw error;
   }
 }
 
-/** marker 是否可信：版本一致、8 个角色齐全、每个 config 与 animation 目录都在 */
-function markerCoversEverything(marker, petRoot) {
-  if (!marker || marker.version !== PLUGIN_VERSION) return false;
-  if (!Array.isArray(marker.chars) || marker.chars.length !== CHARACTERS.length) return false;
-  const declared = new Set(marker.chars);
-  for (const c of CHARACTERS) {
-    if (!declared.has(c.prefix)) return false;
-    if (!existsSync(join(petRoot, c.prefix + '-config.json'))) return false;
-    if (!existsSync(join(petRoot, c.prefix + '-animation'))) return false;
-  }
-  return true;
+function roleData(id) {
+  const prefix = 'girl-' + id;
+  const { pets, animations, animationWeights, whisperPrompt, chatMemoryRounds } =
+    readJson(join(root, 'packs', prefix + '-config.json'));
+  const { idle, clicks, drag, turn, categories, events } = animations;
+  const sleep = Array.isArray(animations.sleep) ? animations.sleep : [];
+  const actions = [...new Set([
+    ...idle, ...clicks, ...drag, ...turn, ...categories.flatMap((item) => item.actions),
+    ...Object.values(events).flat(Infinity),
+    ...(animations.moves?.actions ?? []).map(({ name }) => name),
+    ...sleep.flatMap((entry) => [...entry.start, ...entry.loop, ...entry.end]),
+    ...(animations.baifan ?? []),
+  ])];
+  const clips = Object.fromEntries(actions.map((action) => [
+    action, join(root, 'packs', prefix + '-animation', action + '.webm'),
+  ]).filter(([, path]) => existsSync(path)).map(([action, path]) => [action, pathToFileURL(path).href]));
+  return {
+    id, prefix, name: pets[0].name, bounds: geometry.roles[id], idle, clicks, drag, turn, categories,
+    events, sleep, animationWeights, clips, persona: whisperPrompt,
+    memoryRounds: Number.isInteger(chatMemoryRounds) ? Math.max(0, Math.min(chatMemoryRounds, 25)) : 5,
+  };
 }
 
-function countFiles(dir, depth = 0) {
-  if (depth > 8) return 0;
-  let n = 0;
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return 0;
-  }
-  for (const entry of entries) {
-    if (entry.isDirectory()) n += countFiles(join(dir, entry.name), depth + 1);
-    else if (entry.isFile()) n += 1;
-  }
-  return n;
-}
-
-// ---------------------------------------------------------------------------
-// 角色查询 / 当前显示角色
-// ---------------------------------------------------------------------------
-function characterById(id) {
-  return CHARACTERS.find((c) => c.id === id) || null;
-}
-
-/** 接受 id / 前缀 / 显示名（大小写不敏感，名字可部分匹配） */
-function resolveCharacter(input) {
+function findRole(roles, input) {
   const value = String(input || '').trim().toLowerCase();
-  if (!value) return null;
-  for (const c of CHARACTERS) {
-    const names = [c.id, c.prefix, c.prefix.replace(/^girl-/, ''), c.name.toLowerCase()];
-    if (names.includes(value)) return c;
-  }
-  for (const c of CHARACTERS) {
-    if (c.name.toLowerCase().includes(value)) return c;
-  }
-  return null;
+  if (!value) return undefined;
+  return roles.find((role) => [role.id, role.prefix, role.name.toLowerCase()].includes(value)) ??
+    roles.find((role) => role.name.toLowerCase().includes(value));
 }
 
-function activeMarkerPath() {
-  return join(petRootDir(), ACTIVE_MARKER_NAME);
+function publicRole({ id, prefix, name }) {
+  return { id, prefix, name };
 }
 
-/** 上次选中的角色 id（marker 缺失/非法 → 默认 DeepSeek 娘） */
-function readActiveId() {
-  const marker = readMarker(activeMarkerPath());
-  if (marker && typeof marker.active === 'string' && characterById(marker.active)) {
-    return marker.active;
-  }
-  return DEFAULT_ACTIVE_ID;
-}
-
-/**
- * 把「当前角色」写进 8 份 pet pack 配置：
- * 只有目标角色 `display = both`，其余 `display = none`；同时统一 size/position，
- * 这样切换时是原地换人而不是跳到别的角落。返回部署后的当前角色信息。
- */
-function applyActiveSelection(id) {
-  const root = petRootDir();
-  if (!existsSync(root)) return { ok: false, reason: 'pet-dir-missing' };
-  const target = characterById(id) || characterById(DEFAULT_ACTIVE_ID);
-  let changed = 0;
-  for (const c of CHARACTERS) {
-    const file = join(root, c.prefix + '-config.json');
-    if (!existsSync(file)) continue;
-    let cfg;
-    try {
-      cfg = JSON.parse(readFileSync(file, 'utf8'));
-    } catch (err) {
-      console.warn(LOG_PREFIX + ' 读取配置失败（跳过 ' + c.prefix + '）：' + (err instanceof Error ? err.message : String(err)));
-      continue;
+function workAnimationIndex(event) {
+  switch (event?.type) {
+    case 'turn/start': return 0;
+    case 'tool/call': return event.data?.name === 'ask_user_question' ? 3 : 1;
+    case 'tool/result': return 2;
+    case 'approval/asked': return 3;
+    case 'turn/end': {
+      const reason = event.data?.reason?.kind;
+      if (['error', 'failed', 'failure', 'timeout', 'max-tokens'].includes(reason)) return 5;
+      if (['complete', 'completed', 'success', 'done'].includes(reason)) return 4;
+      return null;
     }
-    const pets = Array.isArray(cfg.pets) ? cfg.pets : [];
-    if (!pets.length) continue;
-    pets[0].display = c.id === target.id ? 'both' : 'none';
-    pets[0].size = SWITCH_SIZE;
-    pets[0].position = { ...SWITCH_POSITION };
-    try {
-      writeFileSync(file, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
-      changed += 1;
-    } catch (err) {
-      console.warn(LOG_PREFIX + ' 写入配置失败（' + c.prefix + '）：' + (err instanceof Error ? err.message : String(err)));
-    }
-  }
-  if (!changed) return { ok: false, reason: 'no-config-written' };
-  try {
-    writeFileSync(
-      activeMarkerPath(),
-      JSON.stringify(
-        { active: target.id, prefix: target.prefix, name: target.name, updatedAt: new Date().toISOString() },
-        null,
-        2,
-      ) + '\n',
-      'utf8',
-    );
-  } catch (err) {
-    console.warn(LOG_PREFIX + ' 写入 active marker 失败：' + (err instanceof Error ? err.message : String(err)));
-  }
-  return { ok: true, active: target, changed };
-}
-
-function listCharacters() {
-  return CHARACTERS.map((c) => ({ id: c.id, prefix: c.prefix, name: c.name }));
-}
-
-/** 让 dsh-pet 的桌面 Helper 按最新配置重建所有宠物窗口（每只一个透明小窗） */
-async function reloadDshPetDesktop(port) {
-  if (!port) return false;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await fetch('http://127.0.0.1:' + port + '/dsh-pet-7340/reload', {
-      method: 'POST',
-      signal: controller.signal,
-    });
-    return res.ok;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
+    default: return null;
   }
 }
 
-// ---------------------------------------------------------------------------
-// 1) 自动部署 pet pack
-// ---------------------------------------------------------------------------
-/**
- * 把 packs/ 幂等部署到 dsh-pet 用户数据目录。
- * @returns {{ status: 'deployed'|'up-to-date'|'skipped', reason?: string, target: string, files: number }}
- */
-function deployPetPack() {
-  const dshHome = resolveDshHome();
-  const dshPetRoot = join(dshHome, 'dsh-pet');
-  const petRoot = join(dshPetRoot, 'pet');
-
-  // dsh-pet 没装（没有用户数据目录）：静默跳过，不当成错误
-  if (!existsSync(dshPetRoot)) {
-    return {
-      status: 'skipped',
-      reason: '未发现 dsh-pet 用户数据目录（' + dshPetRoot + '），跳过 pet pack 部署',
-      target: petRoot,
-      files: 0,
-    };
-  }
-  if (!existsSync(PACKS_ROOT)) {
-    return {
-      status: 'skipped',
-      reason: '包内 packs/ 目录不存在（' + PACKS_ROOT + '），跳过 pet pack 部署',
-      target: petRoot,
-      files: 0,
-    };
-  }
-
-  const markerPath = join(petRoot, MARKER_NAME);
-  const force = process.env.DSH_PET_AI_GIRLS_FORCE === '1';
-  if (!force) {
-    const marker = readMarker(markerPath);
-    if (markerCoversEverything(marker, petRoot)) {
-      return { status: 'up-to-date', target: petRoot, files: 0 };
-    }
-  }
-
-  mkdirSync(petRoot, { recursive: true });
-
-  let files = 0;
-  let deployedChars = 0;
-  for (const c of CHARACTERS) {
-    const srcConfig = join(PACKS_ROOT, c.prefix + '-config.json');
-    const srcAnimDir = join(PACKS_ROOT, c.prefix + '-animation');
-    const dstConfig = join(petRoot, c.prefix + '-config.json');
-    const dstAnimDir = join(petRoot, c.prefix + '-animation');
-    if (!existsSync(srcConfig) || !existsSync(srcAnimDir)) {
-      // packs 不完整（例如还没构建完）：跳过这个角色，不写半套素材
-      console.warn(
-        LOG_PREFIX + ' packs 缺少 ' + c.prefix + ' 的素材，跳过该角色（等 packs 完整后重启 DSH 或设 DSH_PET_AI_GIRLS_FORCE=1 重试）',
-      );
-      continue;
-    }
-    cpSync(srcConfig, dstConfig, { force: true });
-    files += 1;
-    // 递归覆盖：目标已存在时合并（幂等），旧版多余文件也不会被误删
-    cpSync(srcAnimDir, dstAnimDir, { recursive: true, force: true });
-    try {
-      if (statSync(dstAnimDir).isDirectory()) files += countFiles(dstAnimDir);
-    } catch {
-      /* 统计失败不影响部署 */
-    }
-    deployedChars += 1;
-  }
-
-  if (deployedChars === 0) {
-    return {
-      status: 'skipped',
-      reason: 'packs/ 中没有可用的角色素材（' + PACKS_ROOT + '）',
-      target: petRoot,
-      files: 0,
-    };
-  }
-
-  writeFileSync(
-    markerPath,
-    JSON.stringify(
-      {
-        version: PLUGIN_VERSION,
-        installedAt: new Date().toISOString(),
-        chars: CHARACTERS.map((c) => c.prefix),
-        files,
-      },
-      null,
-      2,
-    ) + '\n',
-    'utf8',
-  );
-  return { status: 'deployed', target: petRoot, files, chars: deployedChars };
-}
-
-// ---------------------------------------------------------------------------
-// 2) 图鉴 / 切换 API 路由
-// ---------------------------------------------------------------------------
 function sendText(res, status, body, headers = {}) {
   const buf = Buffer.from(body, 'utf8');
   res.writeHead(status, {
@@ -417,18 +147,40 @@ function sendFile(req, res, file, contentType) {
     'content-length': size,
     'cache-control': /index\.html$/.test(file) ? 'no-cache' : 'public, max-age=3600',
   };
+  let status = 200;
+  let bytes;
+  if (contentType === 'video/webm') {
+    headers['accept-ranges'] = 'bytes';
+    const range = req.headers?.range;
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      const hasStart = Boolean(match?.[1]);
+      const start = hasStart ? Number(match[1]) : Math.max(0, size - Number(match?.[2]));
+      const end = hasStart && match?.[2] ? Math.min(size - 1, Number(match[2])) : size - 1;
+      if (!match || (!match[1] && !match[2]) || !Number.isSafeInteger(start) ||
+          !Number.isSafeInteger(end) || start > end || start >= size) {
+        res.writeHead(416, { 'content-range': 'bytes */' + size });
+        res.end();
+        return;
+      }
+      status = 206;
+      bytes = { start, end };
+      headers['content-range'] = 'bytes ' + start + '-' + end + '/' + size;
+      headers['content-length'] = end - start + 1;
+    }
+  }
   if ((req.method || 'GET') === 'HEAD') {
-    res.writeHead(200, headers);
+    res.writeHead(status, headers);
     res.end();
     return;
   }
-  const stream = createReadStream(file);
+  const stream = createReadStream(file, bytes);
   stream.once('open', () => {
     if (res.destroyed || res.writableEnded) {
       stream.destroy();
       return;
     }
-    res.writeHead(200, headers);
+    res.writeHead(status, headers);
     stream.pipe(res);
   });
   stream.once('error', () => {
@@ -459,264 +211,332 @@ function resolveVisualPath(rest) {
 }
 
 /** 构造图鉴 / 切换路由的请求处理器（挂到 ctx.webServer.register 上） */
-function createGalleryHandler(getPort) {
-  return async function galleryHandler(req, res) {
+
+function localRequest(req) {
+  const origin = req.headers?.origin;
+  if (req.headers?.['sec-fetch-site'] === 'cross-site') return false;
+  try { return !origin || new URL(origin).host === req.headers?.host; }
+  catch { return false; }
+}
+
+function createHandler({ current, choose, characters, status, animationCount, state, invoke, media, panelData }) {
+  return async (req, res) => {
     try {
       const method = (req.method || 'GET').toUpperCase();
-      let pathname = '/';
-      let search = null;
-      try {
-        const parsed = new URL(req.url || '/', 'http://127.0.0.1');
-        pathname = parsed.pathname;
-        search = parsed.searchParams;
-      } catch {
-        sendText(res, 400, 'dsh-pet-ai-girls: bad request');
-        return;
-      }
-
-      // ---- 切换 API：当前角色 ----
-      if (pathname === ROUTE_PREFIX + '/api/current') {
-        if (method !== 'GET' && method !== 'HEAD') {
-          sendText(res, 405, 'dsh-pet-ai-girls: method not allowed', { allow: 'GET, HEAD' });
-          return;
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      const path = url.pathname;
+      const read = method === 'GET' || method === 'HEAD';
+      if (path === ROUTE_PREFIX + '/api/switch') {
+        if (method !== 'POST' && method !== 'GET') {
+          return sendText(res, 405, 'Method not allowed', { allow: 'GET, POST' });
         }
-        const activeId = readActiveId();
-        const active = characterById(activeId);
-        sendJson(res, 200, {
-          ok: true,
-          active: { id: active.id, prefix: active.prefix, name: active.name },
-          characters: listCharacters(),
-        });
-        return;
-      }
-
-      // ---- 切换 API：POST {"id":"qwen"} 或 GET ?id=qwen ----
-      if (pathname === ROUTE_PREFIX + '/api/switch') {
-        if (method !== 'GET' && method !== 'POST') {
-          sendText(res, 405, 'dsh-pet-ai-girls: method not allowed', { allow: 'GET, POST' });
-          return;
-        }
-        let id = search ? String(search.get('id') || '') : '';
-        if (!id && method === 'POST') {
+        if (!localRequest(req)) return sendJson(res, 403, { ok: false, error: '请在本机图鉴中切换角色' });
+        let id = url.searchParams.get('id');
+        if (method === 'POST' && !id) {
           try {
-            const body = await readBody(req);
-            const obj = body ? JSON.parse(body) : {};
-            id = String((obj && (obj.id || obj.prefix)) || '');
+            const value = JSON.parse(await readBody(req));
+            id = value?.id ?? value?.prefix;
           } catch {
-            sendJson(res, 400, { ok: false, error: 'invalid JSON body' });
-            return;
+            return sendJson(res, 400, { ok: false, error: '无效的切换请求' });
           }
         }
-        const target = resolveCharacter(id);
-        if (!target) {
-          sendJson(res, 400, { ok: false, error: '未知角色：' + id, characters: listCharacters() });
-          return;
+        const active = choose(id);
+        if (!active) return sendJson(res, 400, { ok: false, error: '未知角色', characters });
+        return sendJson(res, 200, { ok: true, active, characters, desktop: status() });
+      }
+      if (path === ROUTE_PREFIX + '/api/command') {
+        if (method !== 'POST') return sendText(res, 405, 'Method not allowed', { allow: 'POST' });
+        if (!localRequest(req)) return sendJson(res, 403, { ok: false, error: '请在本机使用桌宠功能' });
+        let input;
+        try { input = JSON.parse(await readBody(req)); } catch {
+          return sendJson(res, 400, { ok: false, error: '无效的请求' });
         }
-        const result = applyActiveSelection(target.id);
-        if (!result.ok) {
-          sendJson(res, 409, { ok: false, error: 'pet pack 目录不存在，无法切换（dsh-pet 未安装？）' });
-          return;
-        }
-        const reloading = await reloadDshPetDesktop(getPort());
-        sendJson(res, 200, {
-          ok: true,
-          active: { id: target.id, prefix: target.prefix, name: target.name },
-          reloading,
-          characters: listCharacters(),
+        try { return sendJson(res, 200, { ok: true, ...(await invoke(input ?? {})) }); }
+        catch (error) { return sendJson(res, 400, { ok: false, error: error.message }); }
+      }
+      if (!read) return sendText(res, 405, 'Method not allowed', { allow: 'GET, HEAD' });
+      if (path === ROUTE_PREFIX + '/api/state') return sendJson(res, 200, state());
+      if (path === ROUTE_PREFIX + '/api/panel') {
+        const kind = url.searchParams.get('type');
+        if (kind === 'chat') return sendJson(res, 200, panelData());
+        if (kind === 'weather') return sendJson(res, 200, {});
+        return sendJson(res, 404, { ok: false, error: '没有这个桌宠面板' });
+      }
+      if (path.startsWith(ROUTE_PREFIX + '/media/')) {
+        const match = /^([a-z]+)\/([^/]+)\.webm$/.exec(path.slice((ROUTE_PREFIX + '/media/').length));
+        let clip;
+        try { if (match) clip = media(match[1], decodeURIComponent(match[2])); }
+        catch { return sendText(res, 400, 'Bad path'); }
+        return clip ? sendFile(req, res, clip, 'video/webm') : sendText(res, 404, 'Not found');
+      }
+      if (path === ROUTE_PREFIX + '/api/current') {
+        return sendJson(res, 200, { ok: true, active: current(), characters });
+      }
+      if (path === ROUTE_PREFIX + '/health') {
+        return sendJson(res, 200, {
+          ok: true, name, version, active: current(), characters, animationCount, desktop: status(),
         });
-        return;
       }
-
-      // ---- 静态文件只允许 GET / HEAD ----
-      if (method !== 'GET' && method !== 'HEAD') {
-        sendText(res, 405, 'dsh-pet-ai-girls: method not allowed', { allow: 'GET, HEAD' });
-        return;
+      if (path === ROUTE_PREFIX || path === ROUTE_PREFIX + '/') {
+        return sendFile(req, res, join(VISUAL_ROOT, 'index.html'), MIME['.html']);
       }
-
-      if (pathname === ROUTE_PREFIX) {
-        sendFile(req, res, join(VISUAL_ROOT, 'index.html'), MIME['.html']);
-        return;
-      }
-      if (!pathname.startsWith(ROUTE_PREFIX + '/')) {
-        sendText(res, 404, 'dsh-pet-ai-girls: not found');
-        return;
-      }
-      const rest = pathname.slice(ROUTE_PREFIX.length + 1);
-
-      // 健康检查：给图鉴页与外部探针用
-      if (rest === 'health') {
-        const markerPath = join(petRootDir(), MARKER_NAME);
-        const marker = readMarker(markerPath);
-        const activeId = readActiveId();
-        const active = characterById(activeId);
-        sendJson(res, 200, {
-          ok: true,
-          name,
-          version: PLUGIN_VERSION,
-          packVersion: marker && typeof marker.version === 'string' ? marker.version : null,
-          deployed: Boolean(marker),
-          animationCount: ANIMATION_COUNT,
-          active: { id: active.id, prefix: active.prefix, name: active.name },
-          characters: CHARACTERS.map((c) => ({
-            id: c.id,
-            prefix: c.prefix,
-            name: c.name,
-            config: c.prefix + '-config.json',
-            animationDir: c.prefix + '-animation',
-            animations: ANIMATION_COUNT,
-            active: c.id === active.id,
-          })),
-        });
-        return;
-      }
-
-      if (rest === '' || rest === 'index.html') {
-        sendFile(req, res, join(VISUAL_ROOT, 'index.html'), MIME['.html']);
-        return;
-      }
-
-      const mapped = resolveVisualPath(rest);
-      if (mapped.error !== undefined) {
-        sendText(res, mapped.error, mapped.error === 400 ? 'dsh-pet-ai-girls: bad path' : 'dsh-pet-ai-girls: not found');
-        return;
-      }
+      if (!path.startsWith(ROUTE_PREFIX + '/')) return sendText(res, 404, 'Not found');
+      const mapped = resolveVisualPath(path.slice(ROUTE_PREFIX.length + 1));
+      if (mapped.error !== undefined) return sendText(res, mapped.error, 'Not found');
       sendFile(req, res, mapped.target, mapped.contentType);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      try {
-        if (!res.headersSent) sendJson(res, 500, { ok: false, error: message });
-        else res.destroy();
-      } catch {
-        /* 响应已断开：忽略 */
-      }
+    } catch (error) {
+      console.warn('[' + name + '] ' + error.message);
+      if (res.headersSent) res.destroy();
+      else sendJson(res, 500, { ok: false, error: '无法完成桌宠请求' });
     }
   };
 }
 
-// ---------------------------------------------------------------------------
-// 插件入口
-// ---------------------------------------------------------------------------
-/**
- * Cordis 插件入口。
- * @param {any} ctx DSH 注入的上下文（webServer / commands / effect 等，无静态类型）
- */
 export function apply(ctx) {
-  const getPort = () =>
-    ctx && ctx.webServer && typeof ctx.webServer.port === 'number' ? ctx.webServer.port : 0;
+  const roles = Object.keys(geometry.roles).map(roleData);
+  const characters = roles.map(publicRole);
+  const home = process.env.DSH_HOME?.trim() || join(homedir(), '.dsh');
+  const stateDir = join(home, name);
+  const stateFile = join(stateDir, 'state.json');
+  const saved = readData(stateFile, null) ??
+    readData(join(home, 'dsh-pet', 'pet', '.dsh-pet-ai-girls-active.json'), {});
+  let selected = findRole(roles, saved.active) ?? findRole(roles, DEFAULT_ROLE);
+  let display = Object.hasOwn(menu.display, saved.display) ? saved.display : 'desktop';
+  let sleeping = false;
+  let sleepSet = null;
+  let sequence = 0;
+  let motion = null;
+  let bubble = null;
+  let homeRevision = 0;
+  const extensions = new Map();
 
-  // ---- a) 自动部署 pet pack（失败只 warn，绝不影响 DSH 启动）----
-  let deploy;
-  try {
-    deploy = deployPetPack();
-    if (deploy.status === 'skipped' && deploy.reason) {
-      console.warn(LOG_PREFIX + ' ' + deploy.reason);
+  function save(active, surface) { writeData(stateFile, { active, display: surface }); }
+  if (!existsSync(stateFile)) save(selected.id, display);
+
+  function origin() {
+    try { return ctx.webServer?.getOrigin?.() || ''; }
+    catch { return ctx.webServer?.port ? 'http://127.0.0.1:' + ctx.webServer.port : ''; }
+  }
+  function galleryUrl() {
+    const base = origin() || (ctx.webServer?.port ? 'http://127.0.0.1:' + ctx.webServer.port : '');
+    return base ? base + ROUTE_PREFIX + '/' : null;
+  }
+  function entryUrl() {
+    const base = origin() || galleryUrl();
+    if (!base) return null;
+    try {
+      if (typeof ctx.connection?.authenticatedUrl === 'function') return ctx.connection.authenticatedUrl(base);
+      const entries = [];
+      ctx.emit?.(ctx.webServer, 'webserver/entry-url', base, entries);
+      return entries.find((entry) => entry.open)?.url ?? base;
+    } catch { return base; }
+  }
+  function choose(input) {
+    const next = findRole(roles, input);
+    if (!next) return null;
+    if (next !== selected) {
+      save(next.id, display);
+      selected = next;
+      sleeping = false;
+      sleepSet = null;
+      motion = null;
+      bubble = null;
     }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn(LOG_PREFIX + ' pet pack 部署失败（不影响 DSH 启动）：' + message);
-    deploy = { status: 'skipped', reason: 'deploy-failed', target: '', files: 0 };
+    desktop.select(selected, presentation());
+    return publicRole(selected);
+  }
+  function play(action, mode = 'manual', next = null) {
+    if (!Object.hasOwn(selected.clips, action)) throw new Error('待补素材：' + action);
+    if (sleeping && mode !== 'sleep') throw new Error('桌宠在睡觉，先叫醒它吧。');
+    motion = { action, mode, next, seq: ++sequence };
+    desktop.play(action, mode, next);
+  }
+  function ownImage() { return '/portraits/' + selected.id + '.webp'; }
+  function show(text, options = {}) {
+    const image = options.image === true ? ownImage() : undefined;
+    bubble = { text, image, seq: ++sequence, until: Date.now() + 13000 };
+    desktop.bubble({ ...bubble,
+      image: image ? pathToFileURL(join(VISUAL_ROOT, 'portraits', selected.id + '.webp')).href : undefined,
+    });
+    if (options.whisper && selected.events.whisper[0] && !sleeping) {
+      play(selected.events.whisper[0], 'manual');
+    }
+  }
+  function presentMenus() {
+    return [...extensions.values()].flatMap(({ items }) => items);
+  }
+  function presentation() {
+    return { display, sleeping, extensions: presentMenus() };
+  }
+  function showOnDesktop() { return display === 'desktop' || display === 'both'; }
+  const tools = createHostTools({ ctx, stateDir, version, show });
+
+  function setDisplay(value) {
+    if (!Object.hasOwn(menu.display, value)) throw new Error('无效的显示位置。');
+    if (display !== value) {
+      save(selected.id, value);
+      display = value;
+      desktop.present(presentation());
+    }
   }
 
-  // ---- b) 恢复「当前显示角色」：只留一只有 display=both ----
-  let active = characterById(DEFAULT_ACTIVE_ID);
-  try {
-    const applied = applyActiveSelection(readActiveId());
-    if (applied.ok) active = applied.active;
-  } catch (err) {
-    console.warn(LOG_PREFIX + ' 恢复当前显示角色失败（不影响 DSH 启动）：' + (err instanceof Error ? err.message : String(err)));
-  }
-
-  // ---- c) 图鉴 / 切换 API 静态路由 ----
-  let routeNote = '未注册（webServer 不可用）';
-  try {
-    if (ctx && ctx.webServer && typeof ctx.webServer.register === 'function') {
-      const handler = createGalleryHandler(getPort);
-      ctx.effect(
-        () => ctx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler }),
-        'dsh-pet-ai-girls: gallery route',
-      );
-      routeNote = '图鉴：http://127.0.0.1:' + (getPort() || '?') + ROUTE_PREFIX + '/';
+  function sleepChange(wake) {
+    if (wake && !sleeping || !wake && sleeping) return;
+    const previous = sleepSet;
+    if (!wake) sleepSet = selected.sleep.find(({ start, loop, end }) =>
+      [...start, ...loop, ...end].every((clip) => selected.clips[clip])) ?? null;
+    sleeping = !wake;
+    desktop.present(presentation());
+    if (wake) {
+      sleepSet = null;
+      play(previous?.end[0] ?? selected.idle[0], 'manual');
     } else {
-      console.warn(LOG_PREFIX + ' ctx.webServer 不可用，跳过图鉴路由注册');
+      const rest = selected.clips['原地小憩'] ? '原地小憩' : selected.idle[0];
+      play(sleepSet?.start[0] ?? rest, 'sleep', sleepSet?.loop[0] ?? rest);
     }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn(LOG_PREFIX + ' 图鉴路由注册失败（不影响 DSH 启动）：' + message);
   }
 
-  // ---- d) /petgirl 斜杠命令：切换当前显示的 AI 娘 ----
-  try {
-    if (ctx && ctx.commands && typeof ctx.commands.register === 'function') {
-      ctx.effect(
-        () =>
-          ctx.commands.register({
-            name: 'petgirl',
-            description: '切换当前显示的 AI 娘桌宠（留空查看当前与可选角色）',
-            input: { hint: '[id 或名字]（留空=查看）' },
-            handler: ({ rawInput }) => {
-              const arg = String(rawInput || '').trim();
-              const currentId = readActiveId();
-              const current = characterById(currentId);
-              if (!arg) {
-                return {
-                  kind: 'success',
-                  text:
-                    '当前桌宠：' + current.name + '（' + current.prefix + '）；可选：' +
-                    CHARACTERS.map((c) => c.id + '=' + c.name).join('；') +
-                    '。切换示例：/petgirl qwen',
-                };
-              }
-              if (arg === 'list' || arg === '列表') {
-                return {
-                  kind: 'success',
-                  text: '可选：' + CHARACTERS.map((c) => c.id + '=' + c.name).join('；'),
-                };
-              }
-              const target = resolveCharacter(arg);
-              if (!target) {
-                return {
-                  kind: 'error',
-                  text: '找不到角色「' + arg + '」。可选：' + CHARACTERS.map((c) => c.id).join('、'),
-                };
-              }
-              const result = applyActiveSelection(target.id);
-              if (!result.ok) {
-                return { kind: 'error', text: 'pet pack 目录不存在，无法切换（dsh-pet 未安装？）' };
-              }
-              void reloadDshPetDesktop(getPort()).then((reloading) => {
-                if (!reloading) {
-                  console.warn(LOG_PREFIX + ' 桌面宠物重建请求失败（网页端刷新后仍会同步）');
-                }
-              });
-              return {
-                kind: 'success',
-                text: '已切换为「' + target.name + '」，桌面桌宠正在重建…（网页里的桌宠刷新页面后同步）',
-              };
-            },
-          }),
-        'dsh-pet-ai-girls: /petgirl command',
-      );
+  function menuRegister(body) {
+    const owner = String(body.owner ?? '').trim();
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(owner)) throw new Error('菜单 owner 格式不正确。');
+    if (body.op === 'delete') extensions.delete(owner);
+    else if (body.op === 'events') {
+      const entry = extensions.get(owner);
+      const events = entry?.events ?? {};
+      if (entry) entry.events = Object.create(null);
+      return { events };
     } else {
-      console.warn(LOG_PREFIX + ' ctx.commands 不可用，跳过 /petgirl 命令注册');
+      const target = ['desktop', 'web', 'both'].includes(body.target) ? body.target : 'both';
+      const labels = Array.isArray(body.labels) ? [...new Set(body.labels)] : [];
+      if (labels.length > 25 || labels.some((label) => typeof label !== 'string' ||
+          !label.trim() || label.length > 80 || /[\x00-\x1f\x7f]/.test(label))) throw new Error('菜单名称不合法。');
+      extensions.set(owner, { items: labels.map((label) => ({ owner, label, target })), events: Object.create(null) });
     }
-  } catch (err) {
-    console.warn(LOG_PREFIX + ' /petgirl 命令注册失败（不影响 DSH 启动）：' + (err instanceof Error ? err.message : String(err)));
+    desktop.present(presentation());
+    return {};
   }
 
-  // ---- e) 启动日志（一行：部署结果 + 当前角色 + 图鉴地址）----
-  let deployNote;
-  if (deploy.status === 'deployed') {
-    deployNote =
-      '已部署 ' + (deploy.chars ?? CHARACTERS.length) + ' 只 AI 娘桌宠 → ' + deploy.target + '（' + deploy.files + ' 个文件）';
-  } else if (deploy.status === 'up-to-date') {
-    deployNote = 'pet pack 已是最新 v' + PLUGIN_VERSION + '，跳过部署 → ' + deploy.target;
-  } else {
-    deployNote = '跳过 pet pack 部署（' + (deploy.reason || '未知原因') + '）';
+  async function invoke(input) {
+    const command = String(input.command ?? '');
+    const maintenance = new Set(['wake', 'sleep', 'display', 'home', 'reload', 'choose', 'menu-register', 'menu-click', 'open']);
+    if (sleeping && !maintenance.has(command)) throw new Error('桌宠在睡觉，先叫醒它吧。');
+    switch (command) {
+      case 'choose': {
+        const role = choose(input.id);
+        if (!role) throw new Error('找不到这个角色。');
+        return { active: role };
+      }
+      case 'play': {
+        const action = String(input.action ?? '');
+        play(action, input.mode === 'move' && movingActions.has(action) ? 'move' : 'manual');
+        return {};
+      }
+      case 'display': setDisplay(input.value); return { display };
+      case 'sleep': sleepChange(false); return {};
+      case 'wake': sleepChange(true); return {};
+      case 'home': homeRevision++; desktop.home(); return {};
+      case 'reload': {
+        const next = roleData(selected.id);
+        roles[roles.indexOf(selected)] = next;
+        selected = next;
+        sleeping = false;
+        sleepSet = null;
+        motion = null;
+        desktop.select(selected, presentation());
+        return {};
+      }
+      case 'open': desktop.open(entryUrl()); return {};
+      case 'balance': return tools.balance();
+      case 'weather': return tools.weather(input.city);
+      case 'whisper': return tools.whisper(selected, input.image === true);
+      case 'chat': return tools.chat(selected, input);
+      case 'menu-register': return menuRegister(input);
+      case 'menu-click': {
+        const entry = extensions.get(input.owner);
+        if (!entry?.items.some(({ label }) => label === input.label)) throw new Error('这个菜单项已移除。');
+        entry.events[input.label] = selected.id;
+        return {};
+      }
+      default: throw new Error('未知桌宠操作。');
+    }
   }
-  console.log(
-    LOG_PREFIX + ' v' + PLUGIN_VERSION + ' ' + deployNote +
-    ' · 当前显示：' + active.name + '（/petgirl 切换） · ' + routeNote,
-  );
+
+  async function nativeMenu(input) {
+    const { command } = input;
+    if (command === 'panel') {
+      desktop.panel(input.panel, galleryUrl());
+      return;
+    }
+    try { await invoke(input); }
+    catch (error) {
+      show(error.message);
+      if (command === 'weather') desktop.panel('weather', galleryUrl());
+    }
+  }
+
+  const desktop = createDesktop({
+    home, stateDir, characters, geometry, selected, menu, presentation,
+    choose: (id) => { try { choose(id); } catch (error) { show(error.message); } },
+    galleryUrl, nativeMenu,
+  });
+  ctx.effect(() => {
+    void desktop.start();
+    return desktop.stop;
+  }, name + ': desktop window');
+
+  function publicState() {
+    return {
+      ...presentation(), characters, homeRevision, motion, bubble, frame: geometry.frame,
+      visibleHeight: geometry.visibleHeight, showOnDesktop: showOnDesktop(),
+      role: { ...publicRole(selected), bounds: selected.bounds, idle: selected.idle, clicks: selected.clicks,
+        drag: selected.drag, categories: selected.categories, turn: selected.turn,
+        animationWeights: selected.animationWeights,
+        clips: Object.fromEntries(Object.keys(selected.clips).map((action) => [
+          action, ROUTE_PREFIX + '/media/' + selected.id + '/' + encodeURIComponent(action) + '.webm',
+        ])) },
+    };
+  }
+
+  const handler = createHandler({
+    choose, characters, current: () => publicRole(selected), state: publicState, invoke,
+    status: desktop.status, animationCount: Object.keys(selected.clips).length,
+    panelData: () => ({ name: selected.name, messages: tools.history(selected) }),
+    media: (id, action) => {
+      const clips = roles.find((item) => item.id === id)?.clips;
+      return clips && Object.hasOwn(clips, action) ? fileURLToPath(clips[action]) : null;
+    },
+  });
+  ctx.effect(() => ctx.webServer.register({ path: ROUTE_PREFIX, kind: 'prefix', handler }),
+    name + ': gallery');
+  ctx.effect(() => ctx.commands.register({
+    name: 'petgirl',
+    description: '查看或切换 AI 娘桌宠',
+    input: { hint: '[角色 ID 或名字 / show]' },
+    handler: ({ rawInput }) => {
+      const value = String(rawInput || '').trim();
+      try {
+        if (value === 'show' || value === '显示') {
+          setDisplay('desktop');
+          return { kind: 'success', text: '桌宠已恢复到桌面。' };
+        }
+        if (!value || value === 'list' || value === '列表') {
+          return { kind: 'success', text: '当前桌宠：' + selected.name + '。可选：' +
+            characters.map(({ id }) => id).join('、') };
+        }
+        const role = choose(value);
+        return role ? { kind: 'success', text: '已切换为「' + role.name + '」。' } :
+          { kind: 'error', text: '找不到角色「' + value + '」。' };
+      } catch { return { kind: 'error', text: '保存当前桌宠失败。' }; }
+    },
+  }), name + ': /petgirl');
+
+  if (typeof ctx.on === 'function') {
+    ctx.effect(() => ctx.on('session/event', (_session, event) => {
+      const index = workAnimationIndex(event);
+      const action = index === null ? null : selected.events.workStatus[index];
+      if (action && selected.clips[action] && !sleeping) play(action, 'work');
+    }), name + ': session animations');
+  }
 }
 
 export default { name, inject, apply };

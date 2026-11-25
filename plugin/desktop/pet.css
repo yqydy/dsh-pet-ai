@@ -1,0 +1,8 @@
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; user-select: none; touch-action: none; }
+video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; visibility: hidden; pointer-events: none; }
+video.active { visibility: visible; }
+#bubble { position: absolute; z-index: 2; top: 2px; left: 50%; transform: translateX(-50%); max-width: 82%;
+  padding: 5px 10px; border-radius: 10px; background: #fff9; color: #202235; font: 13px/1.4 system-ui;
+  text-align: center; pointer-events: none; overflow-wrap: anywhere; max-height: 50%; overflow: hidden; }
+#bubble img { display: block; margin: 3px auto 0; max-width: 70px; max-height: 68px; }
+#bubble img[hidden] { display: none; }

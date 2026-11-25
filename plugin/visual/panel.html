@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<title>桌宠工具</title>
+<link rel="stylesheet" href="panel.css">
+<body>
+  <main>
+    <header><h1 id="title">桌宠工具</h1><p id="message" role="status"></p></header>
+    <section id="items" aria-live="polite"></section>
+    <form id="form">
+      <label for="text" id="prompt">输入</label>
+      <input id="text" maxlength="180" autocomplete="off">
+      <button id="submit">发送</button>
+    </form>
+  </main>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

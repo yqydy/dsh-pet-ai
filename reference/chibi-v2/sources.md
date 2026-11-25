@@ -5,7 +5,7 @@
 |素材|来源|作者/平台|时间|用途与授权状态|
 |---|---|---|---|---|
 |style-target.png|用户本聊天上传参考图|用户提供，原图作者未核实|2026-11-17保存|仅作本次画风参考；上传不等于授予原图著作权，不宣称原创|
-|八角色身份参考|../turnaround-<id>.png|既有仓库角色，来源和署名见../../NOTICE.md|既有素材|沿用原二创署名及 CC BY-NC-SA 4.0|
+|八角色身份参考|Git 提交 39f6ba5 中的 reference/turnaround-<id>.png|既有仓库角色，来源和署名见../../NOTICE.md|既有素材|沿用原二创署名及 CC BY-NC-SA 4.0|
 |fronts/*.png|内置 ImageGen，以此前的 Q 版和大版形象为参考|AI 辅助重绘|2026-11-19|用户确认的正眼立绘原图|
 |sheets/*.png|内置 ImageGen，以确认的正眼立绘和旧四姿势图为参考|AI 辅助重绘|2026-11-19|按同一造型配齐正、侧、背、悬空四姿势|
 |portraits、views、turnarounds、firstframes|由 fronts 和 sheets 导出|tools/prepare_chibi_v2.py|2026-11-19|裁切、缩放、排版与绿幕首帧|

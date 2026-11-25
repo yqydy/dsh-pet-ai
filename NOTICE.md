@@ -8,14 +8,13 @@
 - 来源：[Gender Swap AI · AI 拟人角色图鉴](https://genderswapai.com/zh-TW/ai-gijinka)
 - 授权：**CC BY-NC-SA 4.0** — <https://creativecommons.org/licenses/by-nc-sa/4.0/>
 - 涉及角色：DeepSeek 娘 / GPT 娘 / Claude 娘 / Grok 娘 / Gemini 娘 / Kimi 娘 / GLM 娘 / Qwen 娘
-- 本仓库中的 `reference/` 与 `plugin/visual/` 包含上述立绘与三视图的副本；
-  `plugin/packs/` 中的动画素材是基于立绘由本项目脚本生成的二创派生作品。
+- 本仓库的 Q 版立绘、三视图和动画均为基于上述角色原案制作的衍生作品。长身原立绘与三视图的来源记录可在 Git 提交 39f6ba5 查阅。
 
 **禁止商用。** 二次使用请保留原作者署名并以相同方式共享（CC BY-NC-SA 4.0）。
 
 ## 桌宠引擎
 
-- [dsh-pet](https://github.com/PC2005-cloud/dsh-pet)（MIT）：桌宠运行时与动画播放契约
+- [dsh-pet](https://github.com/PC2005-cloud/dsh-pet)（MIT）：动作配置与默认显示尺寸参考
 - [DeepSeek Harness](https://github.com/deepseek-ai)：插件宿主平台
 
 ## 本项目代码
