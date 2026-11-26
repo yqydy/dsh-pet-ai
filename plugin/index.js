@@ -274,7 +274,7 @@ function createHandler({ current, choose, characters, status, animationCount, st
       }
       if (path === ROUTE_PREFIX + '/health') {
         return sendJson(res, 200, {
-          ok: true, name, version, active: current(), characters, animationCount, desktop: status(),
+          ok: true, name, version, active: current(), characters, animationCount: animationCount(), desktop: status(),
         });
       }
       if (path === ROUTE_PREFIX || path === ROUTE_PREFIX + '/') {
@@ -499,7 +499,7 @@ export function apply(ctx) {
 
   const handler = createHandler({
     choose, characters, current: () => publicRole(selected), state: publicState, invoke,
-    status: desktop.status, animationCount: Object.keys(selected.clips).length,
+    status: desktop.status, animationCount: () => Object.keys(selected.clips).length,
     panelData: () => ({ name: selected.name, messages: tools.history(selected) }),
     media: (id, action) => {
       const clips = roles.find((item) => item.id === id)?.clips;

@@ -20,19 +20,19 @@
 - [从生成视频到精修抠像、归一化、验收与打包](docs/MAKE-CHIBI-PET.md)
 - [128像素高度效果预览](docs/screenshots/chibi-v2-small.png)
 
-**[八位角色的 136 条绿幕动作原片](video/chibi-v2/)**。每位角色各 17 条，规格为 1280×720、24 fps 的绿幕 MP4，可用于预览和抠像。GLM 使用新版睁眼立绘和配套[绿幕首帧](reference/chibi-v2/firstframes/glm.png)。
+**[八位角色的 153 条绿幕动作素材](video/chibi-v2/)**。其中[大肥鱼](video/chibi-v2/deepseek/)有 34 条，其余角色各有 17 条。规格为 1280×720、24 fps 的绿幕 MP4，可用于预览和抠像。GLM 使用新版睁眼立绘和配套[绿幕首帧](reference/chibi-v2/firstframes/glm.png)。
 
 上游成片使用 PR 手工抠像。可按指南精修并导入带 Alpha 通道的母版，以获得接近上游的透明边缘。
 
-插件 v2.1.2 在 DeepSeek Harness 中自行打开一个透明桌宠窗口，只显示本项目的角色。八位角色各使用 17 段由现有 Seedance 原片转换的透明动作。
+插件 v2.1.3 在 DeepSeek Harness 中自行打开透明桌宠窗口。大肥鱼已补齐「小动作」与「点击回应」中的 17 个缺项，可在右键菜单点播。生成用的首帧和文案见[补充提示词](prompts/chibi-v3/supplement/README.md)。
 
 把 [GenderSwapAI · AI 拟人角色图鉴](https://genderswapai.com/zh-TW/ai-gijinka) 里 8 位 AI 娘的立绘，做成了
 **独立的透明动画桌宠**，并打包成一个可安装的 DSH 插件。
 
 - 8 位角色：**DeepSeek 娘 / GPT 娘 / Claude 娘 / Grok 娘 / Gemini 娘 / Kimi 娘 / GLM 娘 / Qwen 娘**
 - **同一时间只显示 1 只**（默认 DeepSeek 娘），可用 `/petgirl` 命令、图鉴页按钮或 API **自由切换**，选择会持久化
-- 每位角色 **17 个透明动画**（待机 ×3、点击回应 ×3、拖拽、东张西望、碎碎念、工作状态 ×6、转圈、伸懒腰）
-- 素材规格与 dsh-pet 原生素材一致：**640×360 / 24fps / VP9-alpha webm**，共 **136 个动画文件**
+- 大肥鱼有 **34 个透明动画**，其余七位角色各有 **17 个**。
+- 素材规格与 dsh-pet 原生素材一致：**640×360 / 24fps / VP9-alpha webm**，共 **153 个动画文件**
 - 附带 **立绘 + 三视图图鉴页**（8 角色 × 立绘/三视图，灯箱浏览，纯本地资源）
 - 插件直接播放包内素材。角色在同一个桌面窗口内切换，默认待机时的可见身高约 156 个逻辑像素。
 
@@ -47,7 +47,7 @@
 ## 怎么玩
 
 - **切换角色**：右键桌宠的「切换角色」菜单、图鉴页按钮，或在 DSH 中输入 `/petgirl qwen`。选择会保存，重开仍显示同一角色。
-- **互动**：单击随机播放点击回应。按住拖动会播放悬空动画。右键「播放动作」可点播 17 个动作，也可从「彩蛋」直接播放挥手、转圈、伸懒腰或开心跳。
+- **互动**：单击随机播放点击回应。按住拖动会播放悬空动画。右键「播放动作」可点播当前角色的动作，也可从「彩蛋」直接播放挥手、转圈、伸懒腰或开心跳。
 - **右键功能**：余额、天气、碎碎念、对话、配图、睡觉或叫醒、显示位置、重载和回原位。缺素材的动作保留灰色槽位，省略「时节」分类。
 - **显示位置**：支持仅桌面、仅网页、两者和都不。隐藏后用 `/petgirl show` 恢复桌面显示。
 - **工作状态**：桌宠会响应 DSH 会话中的思考、工具执行、等待确认和任务结束事件。
@@ -57,14 +57,14 @@
 
 | 角色 | id / 前缀 | 特征 | 登场动画 |
 | --- | --- | --- | --- |
-| DeepSeek 娘 | `girl-deepseek` | 蓝发鲸鱼娘、黑白女仆裙、爱吃白米饭 | 待机呼吸 / 原地漂浮 / 原地小憩 / 点击回应 ×3 / 拖拽 / 东张西望 / 碎碎念 / 工作状态 ×6 / 转圈展示 / 伸懒腰 |
-| GPT 娘 | `girl-gpt` | 白发龙娘、龙角与翅膀、白色礼服、蓝色小团子 | 同上 17 个 |
-| Claude 娘 | `girl-claude` | 橙发 + 花朵发饰、黑橙长裙、手不释卷 | 同上 |
-| Grok 娘 | `girl-grok` | 金发黑礼服、黑色大十字戟、傲娇毒舌 | 同上 |
-| Gemini 娘 | `girl-gemini` | 蓝紫渐变发、猫耳、异色瞳、星星装饰 | 同上 |
-| Kimi 娘 | `girl-kimi` | 银紫长发、非对称女仆装、安静可靠 | 同上 |
-| GLM 娘 | `girl-glm` | 黑发狐耳、黑白女仆裙、小恶魔毒舌 | 同上 |
-| Qwen 娘 | `girl-qwen` | 蓝发圆发饰、团扇、蓝紫衣裙、温婉古风 | 同上 |
+| DeepSeek 娘 | `girl-deepseek` | 蓝发鲸鱼娘、黑白女仆裙、爱吃白米饭 | 34 个，含 5 个点击回应及 15 个补充小动作 |
+| GPT 娘 | `girl-gpt` | 白发龙娘、龙角与翅膀、白色礼服、蓝色小团子 | 17 个 |
+| Claude 娘 | `girl-claude` | 橙发 + 花朵发饰、黑橙长裙、手不释卷 | 17 个 |
+| Grok 娘 | `girl-grok` | 金发黑礼服、黑色大十字戟、傲娇毒舌 | 17 个 |
+| Gemini 娘 | `girl-gemini` | 蓝紫渐变发、猫耳、异色瞳、星星装饰 | 17 个 |
+| Kimi 娘 | `girl-kimi` | 银紫长发、非对称女仆装、安静可靠 | 17 个 |
+| GLM 娘 | `girl-glm` | 黑发狐耳、黑白女仆裙、小恶魔毒舌 | 17 个 |
+| Qwen 娘 | `girl-qwen` | 蓝发圆发饰、团扇、蓝紫衣裙、温婉古风 | 17 个 |
 
 角色对话提示词和工作状态文案见 `plugin/packs/girl-<id>-config.json`。
 
@@ -78,10 +78,10 @@ dsh-pet-ai/
 │  ├─ index.js                 DSH 命令、图鉴服务和角色状态
 │  ├─ desktop/                 桌面窗口、动画播放和右键菜单
 │  ├─ visual/                  Q 版图鉴、网页桌宠和工具面板
-│  └─ packs/                   8 套角色配置和 136 个透明 WebM
+│  └─ packs/                   8 套角色配置和 153 个透明 WebM
 ├─ reference/chibi-v2/         Q 版立绘、三视图和动画首帧
 ├─ reference/motion-dsh-pet/   动作参考视频
-├─ video/chibi-v2/             136 条 Seedance 绿幕原片
+├─ video/chibi-v2/             153 条 Seedance 绿幕动作素材
 ├─ prompts/chibi-v3/           八位角色的动作提示词
 ├─ tools/                      视频转换、图鉴构建和验证工具
 ├─ docs/                       制作说明、Q 版预览和验证记录
@@ -96,7 +96,7 @@ dsh-pet-ai/
 使用 DeepSeek Harness 自带的 CLI，把下列路径替换为安装包的实际位置。也可把 `file:` 后的路径换成仓库中 `plugin/` 的目录。
 
 ~~~powershell
-dsh plugin --profile desktop add 'file:E:/path/to/dsh-pet-ai-girls-2.1.2.tgz'
+dsh plugin --profile desktop add 'file:E:/path/to/dsh-pet-ai-girls-2.1.3.tgz'
 ~~~
 
 如从 v1.x 升级，在同一个 profile 中移除之前单独安装的 `dsh-pet`，然后重新启动 DeepSeek Harness。只需在仍安装旧插件的 profile 运行移除命令。

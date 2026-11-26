@@ -61,6 +61,24 @@ try {
   assert.equal((await (await switchTo('deepseek')).json()).active.id, 'deepseek');
   assert.equal(state().active, 'deepseek');
   assert.equal((await (await fetch(base + '/api/current')).json()).active.id, 'deepseek');
+  assert.equal((await (await fetch(base + '/health')).json()).animationCount, 34);
+  const { role } = await (await fetch(base + '/api/state')).json();
+  const menu = JSON.parse(readFileSync(join(root, 'plugin', 'visual', 'menu-schema.json'), 'utf8'));
+  for (const group of menu.groups.filter(({ label }) => ['点击回应', '小动作'].includes(label))) {
+    for (const { action } of group.items) {
+      assert.ok(role.clips[action], action);
+      const response = await fetch(new URL(role.clips[action], base), { method: 'HEAD' });
+      assert.equal(response.headers.get('content-type'), 'video/webm', action);
+    }
+  }
+  assert.ok(role.clicks.includes('点击回应-傲娇生气'));
+  assert.ok(role.clicks.includes('点击回应-挠痒咯咯笑'));
+  const play = await fetch(base + '/api/command', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ command: 'play', action: '摇扇纳凉' }),
+  });
+  assert.equal(play.status, 200);
+  assert.equal((await (await fetch(base + '/api/state')).json()).motion.action, '摇扇纳凉');
 
   assert.equal((await fetch(base + '/')).status, 200);
   assert.equal((await fetch(base + '/portraits/thumbs/deepseek.webp')).headers.get('content-type'), 'image/webp');

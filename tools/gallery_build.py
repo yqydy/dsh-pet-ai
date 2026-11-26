@@ -14,7 +14,7 @@
     plugin/visual/portraits/thumbs/<id>.webp  卡片缩略图（宽 352，q76）
     plugin/visual/turnarounds/<id>.webp       三视图（宽 1180，webp q82）
     plugin/visual/turnarounds/thumbs/<id>.webp 卡片缩略图（宽 352，q76）
-    plugin/visual/data.json                   图鉴数据（角色 / 17 个动画 / 署名）
+    plugin/visual/data.json                   图鉴数据（角色 / 可用动画 / 署名）
     plugin/visual/index.html                  把 data.json 注入 GALLERY-DATA 区块
 
 说明:
@@ -383,14 +383,30 @@ def build_icon():
 # data.json + 注入 index.html
 # ---------------------------------------------------------------------------
 def build_data():
+    packs = os.path.join(PLUGIN_DIR, 'packs')
+    animations = {
+        char['id']: {os.path.splitext(file)[0] for file in os.listdir(
+            os.path.join(packs, char['prefix'] + '-animation')) if file.endswith('.webm')}
+        for char in CHARACTERS
+    }
+    available = set().union(*animations.values())
+    groups = {group: list(names) for group, names in ANIMATION_GROUPS}
+    with open(os.path.join(VISUAL_DIR, 'menu-schema.json'), encoding='utf-8') as f:
+        menu = json.load(f)
+    for group in menu['groups']:
+        names = [item['action'] for item in group['items']
+                 if item['action'] in available and item['action'] not in ANIM_NAMES]
+        if names:
+            groups.setdefault(group['label'], []).extend(names)
+    ordered = [name for names in groups.values() for name in names]
     data = {
         'plugin': 'dsh-pet-ai-girls',
         'version': PLUGIN_VERSION,
         'title': 'AI 娘桌宠图鉴',
         'subtitle': 'dsh-pet-ai-girls · 8 位 AI 拟人角色 · 透明动画桌面宠物',
         'generatedAt': datetime.datetime.now().isoformat(timespec='seconds'),
-        'animationGroups': [{'group': g, 'names': names} for g, names in ANIMATION_GROUPS],
-        'animationCount': len(ANIM_NAMES),
+        'animationGroups': [{'group': group, 'names': names} for group, names in groups.items()],
+        'animationCount': len(ordered),
         'credit': CREDIT,
         'characters': [],
     }
@@ -400,8 +416,8 @@ def build_data():
         item['portraitThumb'] = 'portraits/thumbs/%s.webp' % char['id']
         item['turnaround'] = 'turnarounds/%s.webp' % char['id']
         item['turnaroundThumb'] = 'turnarounds/thumbs/%s.webp' % char['id']
-        item['animationCount'] = len(ANIM_NAMES)
-        item['animations'] = ANIM_NAMES
+        item['animations'] = [name for name in ordered if name in animations[char['id']]]
+        item['animationCount'] = len(item['animations'])
         data['characters'].append(item)
     data_path = os.path.join(VISUAL_DIR, 'data.json')
     with open(data_path, 'w', encoding='utf-8', newline='\n') as f:
